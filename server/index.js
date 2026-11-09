@@ -71,25 +71,24 @@ app.get("/", (req, res) => {
 });
 
 app.post("/upload", upload.array("files", 10), async (req, res) => {
+    const files = req.files || [];
 
-    const cloudinaryResult = await Promise.all(                         //save to Cloudinary
-        req.files.map(file => cloudinary.uploader.upload(file.path, {resource_type: "auto" })));
+    if (files.length === 0) {
+        return res.status(400).json({code: "NO_FILES", message: "No files were uploaded"});
+    }
 
-    const fileRecordBD = cloudinaryResult.map(                  //for mongo db
-        (result, index) => ({
-            originalName: req.files[index].originalname,
-            url: result.secure_url,
-            publicId: result.public_id,
-            mimetype: req.files[index].mimetype,
-            size: req.files[index].size,
-        })
-    );
-    const savedFiles = await File.insertMany(fileRecordBD);
+    try {
+        const cloudinaryResult = await Promise.all(files.map(file => cloudinary.uploader.upload(file.path, {resource_type: "auto"})));   //save to Cloudinary
 
-    //fs.unlinkSync(req.file.path);
-    res.json(fileRecordBD);
+        const fileRecordBD = cloudinaryResult.map((result, index) => ({originalName: files[index].originalname, url: result.secure_url, publicId: result.public_id, mimetype: files[index].mimetype, size: files[index].size}));   //for mongo db
+        const savedFiles = await File.insertMany(fileRecordBD);
 
-    console.log('🚀Upload successfully');
+        res.json(savedFiles);
+        console.log('🚀Upload successfully');
+    } finally {
+        // remove temp files from uploads/ whether the upload succeeded or failed
+        await Promise.all(files.map(file => fs.promises.unlink(file.path).catch(() => {})));
+    }
 });
 
 app.get("/files", async (req, res) => {

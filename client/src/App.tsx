@@ -8,8 +8,8 @@ import {Toaster} from "@/components/ui/sonner";
 import {ChevronLeft, ChevronRight, ShieldCheck} from "lucide-react";
 import bgCat from "./assets/bg-cat.jpg";
 
-export const baseURL = "http://localhost:4000";
-//export const baseURL = "https://secure-storage-react-mongodb-node-js.onrender.com";
+//export const baseURL = "http://localhost:4000";
+export const baseURL = "https://secure-storage-react-mongodb-node-js.onrender.com";
 
 export default function App() {
     const [galleryFiles, setGalleryFiles] = useState<FileItem[]>([]);
