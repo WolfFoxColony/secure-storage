@@ -3,6 +3,10 @@ import {SkeletonCard} from "./SkeletonCard.tsx";
 import {useCallback} from "react";
 import {baseURL} from "../App.tsx";
 import axios from "axios";
+import {Input} from "@/components/ui/input";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {FolderOpen, Search} from "lucide-react";
+import {toast} from "sonner";
 
 interface Props {
     galleryFiles: FileItem[];
@@ -18,64 +22,78 @@ interface Props {
 }
 
 const Gallery = ({galleryFiles, loading, getFiles, search, setSearch, sortBy, setSortBy, filterByType, setFilterByType, setCurrentPage}: Props) => {
-    const renameFile = useCallback(async (id: string, originalName: string |  null) => {
-            try {
-                await axios.patch(`${baseURL}/files/${id}`, {originalName});
-                await getFiles();
+    const renameFile = useCallback(async (id: string, originalName: string | null) => {
+        try {
+            await axios.patch(`${baseURL}/files/${id}`, {originalName});
+            toast.success("File renamed");
+            await getFiles();
+        } catch (error) {
+            console.error(error);
+            toast.error("Failed to rename file");
+        }
+    }, [getFiles]);
 
-            } catch (error) {
-                console.error(error);
-            }
-        },[getFiles]
-    );
+    const handleDelete = useCallback(async (id: string) => {
+        try {
+            await axios.delete(`${baseURL}/files/${id}`);
+            toast.success("File deleted");
+            await getFiles();
+        } catch (error) {
+            console.error(error);
+            toast.error("Failed to delete file");
+        }
+    }, [getFiles]);
 
-    const handleDelete = useCallback(
-        async (id: string) => {
-            const confirmed = window.confirm("Are you sure you want to delete this file?");
-            if (!confirmed) {return;}
-
-            try {
-                await axios.delete(`${baseURL}/files/${id}`);
-                await getFiles()
-
-            } catch (error) {
-                console.error(error);
-                alert("Failed to delete file");
-            }
-        }, [getFiles]
-    );
-
-    const html = loading ?
-        <>{Array.from({length: 9}).map((_, index) => (
-                <SkeletonCard key={index}/>
-            ))}</>
-        :
-        <>{galleryFiles.map((file: FileItem) => (
-                <FileCard renameFile={renameFile} handleDelete={handleDelete} key={file.publicId} file={file}/>
-            ))}</>
+    const html = loading
+        ? <>{Array.from({length: 8}).map((_, index) => <SkeletonCard key={index}/>)}</>
+        : <>{galleryFiles.map((file: FileItem) => <FileCard renameFile={renameFile} handleDelete={handleDelete} key={file.publicId} file={file}/>)}</>
 
     return (
-        <div className="pt-6">
-            <input type="text" name='search' value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search files..." className="border rounded p-2 mb-7 w-1/2"/>
+        <div className="pt-8">
+            <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative w-full sm:max-w-md">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"/>
+                    <Input type="text" name="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search files..." className="bg-background/50 pl-8 backdrop-blur"/>
+                </div>
 
-            <select value={filterByType} name='filerByType' onChange={(e) => {setFilterByType(e.target.value); setCurrentPage(1)}} className="border rounded p-2 mx-6 px-5">
-                <option value="all">Type</option>
-                <option value="audio">Audio</option>
-                <option value="image">Images</option>
-                <option value="video">Video</option>
-                <option value="document">Document</option>
-            </select>
+                <div className="flex gap-3 sm:ml-auto">
+                    <Select value={filterByType} onValueChange={(value) => {setFilterByType(value); setCurrentPage(1)}}>
+                        <SelectTrigger className="w-36 bg-background/50 backdrop-blur" aria-label="Filter by type">
+                            <SelectValue/>
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All types</SelectItem>
+                            <SelectItem value="audio">Audio</SelectItem>
+                            <SelectItem value="image">Images</SelectItem>
+                            <SelectItem value="video">Video</SelectItem>
+                            <SelectItem value="document">Document</SelectItem>
+                        </SelectContent>
+                    </Select>
 
-            <select value={sortBy} name='sortBy' onChange={(e) => setSortBy(e.target.value)} className="border rounded p-2 mx-6 px-5">
-                <option value="newest">Newest</option>
-                <option value="oldest">Oldest</option>
-                <option value="name-asc">Name A-Z</option>
-                <option value="name-desc">Name Z-A</option>
-            </select>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 justify-items-center">
-                {html}
+                    <Select value={sortBy} onValueChange={setSortBy}>
+                        <SelectTrigger className="w-36 bg-background/50 backdrop-blur" aria-label="Sort by">
+                            <SelectValue/>
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="newest">Newest</SelectItem>
+                            <SelectItem value="oldest">Oldest</SelectItem>
+                            <SelectItem value="name-asc">Name A-Z</SelectItem>
+                            <SelectItem value="name-desc">Name Z-A</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
             </div>
+
+            {!loading && galleryFiles.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-16 text-muted-foreground">
+                    <FolderOpen className="size-10"/>
+                    <p>No files yet</p>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {html}
+                </div>
+            )}
         </div>)
 };
 
